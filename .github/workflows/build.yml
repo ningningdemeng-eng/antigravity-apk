@@ -1,0 +1,37 @@
+name: Build Antigravity2API APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -o Antigravity2API-Android.zip
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Download Antigravity2API CLI arm64
+        run: |
+          mkdir -p app/src/main/jniLibs/arm64-v8a tmp_bin
+          URL=$(curl -s https://api.github.com/repos/Mag1cFall/Antigravity2API/releases/latest | jq -r '.assets[] | select(.name | test("linux.*arm64.*\\.tar\\.gz$") and (test("desktop") | not)) | .browser_download_url' | head -n 1)
+          echo "Downloading: $URL"
+          curl -fSL "$URL" -o tmp_bin/release.tar.gz
+          tar -xzf tmp_bin/release.tar.gz -C tmp_bin
+          BIN=$(find tmp_bin -type f -name 'antigravity2api' | head -n 1)
+          if [ -z "$BIN" ]; then
+            BIN=$(find tmp_bin -type f -perm /111 | head -n 1)
+          fi
+          cp "$BIN" app/src/main/jniLibs/arm64-v8a/libantigravity2api.so
+          chmod +x app/src/main/jniLibs/arm64-v8a/libantigravity2api.so
+          rm -rf tmp_bin
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Antigravity2API-arm64-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
